@@ -17,7 +17,7 @@
 namespace Board = OSD32BRK;
 // namespace Board = STM32MP1Disco;
 
-void main()
+int main()
 {
 	Board::OrangeLED led;
 

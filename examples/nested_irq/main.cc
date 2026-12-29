@@ -18,7 +18,7 @@ namespace Board = OSD32BRK;
 
 using namespace OSD32BRK;
 
-void main()
+int main()
 {
 	// UART
 	Uart<Board::ConsoleUART> uart;

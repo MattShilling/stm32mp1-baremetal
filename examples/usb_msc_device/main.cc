@@ -18,7 +18,7 @@ namespace Board = OSD32BRK;
 
 extern PCD_HandleTypeDef hpcd;
 
-void main()
+int main()
 {
 	Uart<Board::ConsoleUART> uart;
 	uart.write("\r\n\r\nSimple USB MSC Device test\r\n");

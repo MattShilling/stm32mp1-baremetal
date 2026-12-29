@@ -40,8 +40,8 @@ void MDMA_Callback(void);
 void DMA_Config(void);
 void DMA_Callback(void);
 void DMA_Complete(DMA_HandleTypeDef *han);
-void my_flush_cb(lv_disp_drv_t *disp_drv_f, const lv_area_t *area, lv_color_t *color_p);
-void my_input_read(lv_indev_drv_t *drv, lv_indev_data_t *data);
+void my_flush_cb(lv_display_t *display, const lv_area_t *area, uint8_t *px_map);
+void my_input_read(lv_indev_t *indev, lv_indev_data_t *data);
 void tp_int(void);
 void tim2_elapsed(void);
 void set_interrupt(uint32_t irq_num, uint32_t cpu, uint32_t priority, uint32_t edge_detect, void (*callback)());
@@ -56,16 +56,16 @@ MDMA_HandleTypeDef hmdma;
 DMA_HandleTypeDef hdma;
 
 uint8_t run_lv_task_handler = 0;
-static lv_disp_drv_t disp_drv;
+static lv_display_t *disp = nullptr;
 
 void (*irq_callback[249])();
 
-__attribute__((section(".RAM2"))) static lv_color_t fb_1[H_RES * V_RES];
+__attribute__((section(".RAM2"))) static uint32_t fb_1[H_RES * V_RES];
 #if DOUBLE_BUFFER
-__attribute__((section(".RAM2"))) static lv_color_t fb_2[H_RES * V_RES];
+__attribute__((section(".RAM2"))) static uint32_t fb_2[H_RES * V_RES];
 #else
-__attribute__((section(".RAM2"))) static lv_color_t buf_1[H_RES * V_RES / 10];
-__attribute__((section(".RAM2"))) static lv_color_t buf_2[H_RES * V_RES / 10];
+__attribute__((section(".RAM2"))) static uint32_t buf_1[H_RES * V_RES / 10];
+__attribute__((section(".RAM2"))) static uint32_t buf_2[H_RES * V_RES / 10];
 #endif
 
 namespace mdrivlib
@@ -98,34 +98,18 @@ int main()
 
 	lv_init();
 
-	/*A static or global variable to store the buffers*/
-	static lv_disp_draw_buf_t disp_buf;
-
-	/*Initialize `disp_buf` with the buffer(s). With only one buffer use NULL instead buf_2 */
+	disp = lv_display_create(H_RES, V_RES);
+	lv_display_set_color_format(disp, LV_COLOR_FORMAT_XRGB8888);
+	lv_display_set_flush_cb(disp, my_flush_cb);
 #if DOUBLE_BUFFER
-	lv_disp_draw_buf_init(&disp_buf, fb_1, fb_2, H_RES * V_RES);
-	uint32_t full_refresh = 1;
+	lv_display_set_buffers(disp, fb_1, fb_2, sizeof(fb_1), LV_DISPLAY_RENDER_MODE_DIRECT);
 #else
-	lv_disp_draw_buf_init(&disp_buf, buf_1, buf_2, H_RES * V_RES / 10);
-	uint32_t full_refresh = 0;
+	lv_display_set_buffers(disp, buf_1, buf_2, sizeof(buf_1), LV_DISPLAY_RENDER_MODE_PARTIAL);
 #endif
 
-	lv_disp_drv_init(&disp_drv);	 /*Basic initialization*/
-	disp_drv.draw_buf = &disp_buf;	 /*Set an initialized buffer*/
-	disp_drv.flush_cb = my_flush_cb; /*Set a flush callback to draw to the display*/
-	disp_drv.hor_res = H_RES;		 /*Set the horizontal resolution in pixels*/
-	disp_drv.ver_res = V_RES;		 /*Set the vertical resolution in pixels*/
-	disp_drv.full_refresh = full_refresh;
-
-	static lv_disp_t *disp;
-	disp = lv_disp_drv_register(&disp_drv); /*Register the driver and save the created display objects*/
-
-	static lv_indev_drv_t indev_drv;
-	lv_indev_drv_init(&indev_drv);			/*Basic initialization*/
-	indev_drv.type = LV_INDEV_TYPE_POINTER; /*See below.*/
-	indev_drv.read_cb = my_input_read;		/*See below.*/
-	/*Register the driver in LVGL and save the created input device object*/
-	lv_indev_t *my_indev = lv_indev_drv_register(&indev_drv);
+	lv_indev_t *my_indev = lv_indev_create();
+	lv_indev_set_type(my_indev, LV_INDEV_TYPE_POINTER);
+	lv_indev_set_read_cb(my_indev, my_input_read);
 
 	HAL_TIM_Base_Start_IT(&htim2);
 
@@ -145,33 +129,30 @@ int main()
 	while (1) {
 		if (run_lv_task_handler) {
 			run_lv_task_handler = 0;
-			lv_task_handler();
+			lv_timer_handler();
 		}
 		// IWDG2 is set to timeout every 32 seconds by u-boot.
 		mdrivlib::IWDG2_KR::set();
 	}
 }
 
-void my_flush_cb(lv_disp_drv_t *disp_drv_f, const lv_area_t *area, lv_color_t *color_p)
+void my_flush_cb(lv_display_t *display, const lv_area_t *area, uint8_t *px_map)
 {
 	/*Return if the area is out the screen*/
-	if (area->x2 < 0)
+	if (area->x2 < 0 || area->y2 < 0 || area->x1 > H_RES - 1 || area->y1 > V_RES - 1) {
+		lv_display_flush_ready(display);
 		return;
-	if (area->y2 < 0)
-		return;
-	if (area->x1 > H_RES - 1)
-		return;
-	if (area->y1 > V_RES - 1)
-		return;
+	}
 
 	/*Truncate the area to the screen*/
 	int32_t act_x1 = area->x1 < 0 ? 0 : area->x1;
 	int32_t act_y1 = area->y1 < 0 ? 0 : area->y1;
 	int32_t act_x2 = area->x2 > H_RES - 1 ? H_RES - 1 : area->x2;
 	int32_t act_y2 = area->y2 > V_RES - 1 ? V_RES - 1 : area->y2;
+	uint32_t *color_p = reinterpret_cast<uint32_t *>(px_map);
 #if DOUBLE_BUFFER
 	Set_Framebuffer((uint32_t)color_p);
-	lv_disp_flush_ready(&disp_drv);
+	lv_display_flush_ready(display);
 #elif MDMA_PIXEL_XFER
 	uint32_t x_size = ((uint32_t)act_x2 - (uint32_t)act_x1 + 1) * 4;
 	uint32_t y_size = (uint32_t)act_y2 - (uint32_t)act_y1 + 1;
@@ -200,15 +181,14 @@ void my_flush_cb(lv_disp_drv_t *disp_drv_f, const lv_area_t *area, lv_color_t *c
 	int32_t x, y;
 	for (y = area->y1; y <= area->y2; y++) {
 		for (x = area->x1; x <= area->x2; x++) {
-			*(uint32_t *)((uint32_t)fb_1 + (4 * ((y * H_RES) + x))) = color_p->full;
-			color_p++;
+			*(uint32_t *)((uint32_t)fb_1 + (4 * ((y * H_RES) + x))) = *color_p++;
 		}
 	}
-	lv_disp_flush_ready(&disp_drv);
+	lv_display_flush_ready(display);
 #endif
 }
 
-void my_input_read(lv_indev_drv_t *drv, lv_indev_data_t *data)
+void my_input_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
 	if (touched) {
 		touched = 0;
@@ -393,7 +373,7 @@ void DMA_Config(void)
 	set_interrupt(DMA2_Stream0_IRQn, 1, 0, 0, DMA_Callback);
 }
 
-void MDMA_TransferComplete(MDMA_HandleTypeDef *han) { lv_disp_flush_ready(&disp_drv); }
+void MDMA_TransferComplete(MDMA_HandleTypeDef *han) { lv_display_flush_ready(disp); }
 
 void MDMA_Callback() { HAL_MDMA_IRQHandler(&hmdma); }
 
@@ -402,7 +382,7 @@ void DMA_Complete(DMA_HandleTypeDef *han)
 	y_fill_act++;
 
 	if (y_fill_act > y2_fill) {
-		lv_disp_flush_ready(&disp_drv);
+		lv_display_flush_ready(disp);
 	} else {
 		buf_to_flush += (x2_flush - x1_flush + 1) * 4;
 		if (HAL_DMA_Start_IT(han,

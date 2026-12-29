@@ -20,7 +20,7 @@ namespace mdrivlib
 using IWDG2_KR = RegisterBits<ReadWrite, IWDG2_BASE + offsetof(IWDG_TypeDef, KR), 0xAAAA>;
 } // namespace mdrivlib
 
-void main()
+int main()
 {
 	// Codec is powered by LDO1 on the Disco board
 	STPMIC1 pmic{I2C4};

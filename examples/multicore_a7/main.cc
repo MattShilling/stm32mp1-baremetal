@@ -17,7 +17,7 @@ namespace stm32mp1_baremetal_multicore
 Uart<Board::ConsoleUART> uart;
 }
 
-void main()
+int main()
 {
 	using namespace stm32mp1_baremetal_multicore;
 

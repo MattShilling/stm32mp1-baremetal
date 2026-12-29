@@ -11,7 +11,7 @@
 namespace Board = OSD32BRK;
 // namespace Board = STM32MP1Disco;
 
-void main()
+int main()
 {
 	Uart<Board::ConsoleUART> uart;
 	uart.write("M4: * yawn * \r\nM4: Hello from Cortex-M4!\r\n");

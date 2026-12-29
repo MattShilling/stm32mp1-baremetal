@@ -1,3 +1,5 @@
+[![C/C++ CI](https://github.com/4ms/stm32mp1-baremetal/actions/workflows/c-cpp.yml/badge.svg)](https://github.com/4ms/stm32mp1-baremetal/actions/workflows/c-cpp.yml)
+
 # STM32MP1 Cortex-A7 bare-metal example projects
 
 This is a set of example and template projects for bare-metal applications on
@@ -13,9 +15,8 @@ microcontrollers/processors, these projects assume you are familiar with MCUs
 such as the Cortex-M0/M3/M4/M7 or perhaps AVR (ATMEGA) chips. Requirements:
   * You should be comfortable with the concepts of interrupts, stacks, HAL,
 	etc. 
-  * You should be able to build a Makefile project from the command line, or be
-	fluent in some IDE such that you can convert a Makefile project to your
-	preferred format.
+  * You should be able to build a CMake project from the command line, or be
+	fluent in some IDE that supports CMake.
   * You should be able to understand simple C++ code, at least at a basic
 	level.
 
@@ -49,12 +50,15 @@ Here's a list of the example projects:
   * **[USB MSC Device](examples/usb_msc_device)**:
 	Simple example that creates a USB Mass Storage Class device (aka "USB thumb
 	drive").
+  * **[USB MIDI Host](examples/usb_midi_host)**:
+	Demonstrates USB host functionality using a MIDI keyboard, sequencer or
+	controller.
 
 To run an application on the STM32MP1, a bootloader must load it. There are two
 bootloaders to choose from:
 
-  * **[U-Boot](third-party/u-boot/u-boot-stm32mp1-baremetal)**: the standard
-	bootloader, officially supported by ST. Lots of features and support for
+  * **[U-Boot](third-party/u-boot)**: the standard
+	bootloader (mainline `v2026.10`). Lots of features and support for
 	many platforms. 
 
   * **[MP1-Boot](bootloaders/mp1-boot)**: a lightweight, fast and minimal
@@ -130,12 +134,13 @@ You need:
   - A computer with the
 	[arm-none-eabi-gcc](https://developer.arm.com/tools-and-software/open-source-software/developer-tools/gnu-toolchain/downloads)
 	toolchain installed (v8 or later)
+    - See [Setup](./docs/Setup.md) for details on installing the required software on your computer.
   - Various common USB cables, depending on which board you select
   - A micro SD card
   - A USB-to-serial cable (only if you use the OSD32 board) such as the [FTDI cable](https://www.digikey.com/en/products/detail/ftdi-future-technology-devices-international-ltd/TTL-232R-3V3/1836393)
   - Optionally, a J-Link or ST-LINK debugger (only if you use the OSD32 board -- the Discovery board has an ST-LINK on-board)
 
-![Image of STM32MP157A-DK1 board](https://www.st.com/bin/ecommerce/api/image.PF268547.en.feature-description-include-personalized-no-cpn-large.jpg)
+![Image of STM32MP157A-DK1 board](docs/stm32mp157a-dk1.jpg)
 *STM32MP157A-DK1 Discovery board*
 
 ![Image of OSD32MP1-BRK board](https://octavosystems.com/octavosystems.com/wp-content/uploads/2020/02/OSD32MP1-BRK-Features-product-carousel.png)
@@ -213,19 +218,10 @@ See: https://wiki.st.com/stm32mpu/wiki/STM32MP15_U-Boot
 Build U-Boot using the script. The output will be in `third-party/u-boot/build/`:
 ```
 cd stm32mp1-baremetal
-scripts/build-u-boot.sh
+scripts/build-u-boot.sh --board stm32mp157a-dk1
 ```
 
-The script will prompt you to enter the board you selected. Depending on your
-selection, the script will set a value for DEVICE_TREE when building U-Boot.
-*Note: Ignore warnings about "format string is not a string literal", it happens with some arm-none-eabi-gcc versions*
-
-### Menuconfig Settings
-
-Edit: `Boot options -> bootcmd value`
-```
-mmc dev 0; fatload mmc 0:4 0xC2000040 a7-main.uimg; bootm 0xC2000040;
-```
+Supported boards are `stm32mp157a-dk1` (or `1`), `stm32mp157c-dk2` (or `2`), and `stm32mp157f-dk2` (or `3`). The script merges `scripts/u-boot-baremetal.config` (sets `bootcmd` to `mmc dev 0; fatload mmc 0:4 0xC2000040 a7-main.uimg; bootm 0xC2000040;`, disables WDT autostart, and sets `CONFIG_ENV_IS_NOWHERE=y`). Pass `--menuconfig` to customize interactively.
 
 ### Verify the output files were created:
 ```
@@ -235,48 +231,40 @@ ls -l third-party/u-boot/build/u-boot.img
 
 ### 2b) Build MP1-Boot (optional)
 
-From the mp1-boot directory, edit main.cc and uncomment the line for your board (OSD32 or STM32Disco). Then run make:
+Edit `bootloaders/mp1-boot/main.cc` and uncomment the line for your board (OSD32 or STM32Disco). Then configure and build with CMake from the repo root:
 
 ```
-cd bootloaders/mp1-boot
-vi main.cc # uncomment the correct line to select your board
-make
+cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-ca7.cmake
+cmake --build build --target mp1-boot
 ```
 
 Verify the output file:
 ```
-ls -l build/fsbl.stm32
+ls -l build/bootloaders/mp1-boot/fsbl.stm32
 ```
 
 ## 3) Loading the bootloader onto your SD card
 
 Now you need to format and partition an SD card.  Insert a card and do:
-```
-## Remove existing partitions or virtual mappings on device.
-wipefs --all --backup /dev/sdX
 
-## Linux:
-mkfs.fat -F 32 /dev/sdX
-
-## MacOS:
-diskutil eraseDisk FAT32 BAREMETA /dev/disk#
-```
-Where /dev/sdX or /dev/disk# is the actual device name, such as /dev/sdc or /dev/disk3. 
-
-_If you need to find out what the device is, you can type `ls -l /dev/sd` or `ls -l /dev/disk` and then hit Tab.
-Or, on macOS you can type `mount` instead of `ls -l /dev/disk<TAB>`
-Take note of what it lists. Then remove (or insert) the SD card, and repeat the command. Whatever changed is the SD card's device name(s). Use the base name, e.g. /dev/sdc, not /dev/sdc3._
-
-You also could use the script `format-sdcard.sh`, though it's just a wrapper around the above commands.
-
-I recommend you eject and re-insert the card at this point (you might get some cryptic errors if you don't).
-
-Then run the script to partition the drive 
 ```
 scripts/partition-sdcard.sh /dev/XXX 
 ```
-...where /dev/XXX is the SD card device name such as /dev/sdc or /dev/disk2
+
+Where /dev/XXX is the actual device name, such as /dev/sdc or /dev/disk3. 
+Take care to get the device name right because the script will FULLY ERASE
+whatever device you tell it!
+
 This script will create four partitions, and format the fourth to FAT32.
+
+_If you need to find out what the device is, you can type `ls -l /dev/sd` or
+`ls -l /dev/disk` and then hit Tab. Or, on macOS you can type `mount` instead
+of `ls -l /dev/disk<TAB>` Take note of what it lists. Then remove (or insert)
+the SD card, and repeat the command. Whatever changed is the SD card's device
+name(s). Use the base name, e.g. /dev/sdc, not /dev/sdc3._
+
+I recommend you eject and re-insert the card at this point (you might get some
+cryptic errors if you don't).
 
 Then run the script to copy the bootloader to the first two or three partitions:
 
@@ -291,8 +279,8 @@ scripts/copy-bootloader.sh /dev/sda bootloaders/u-boot-images/stm32mp157a-dk1-di
 scripts/copy-bootloader.sh /dev/sda third-party/u-boot/build/
 
 # To use MP1-Boot:
-cd bootloaders/mp1-boot
-make load SD_DISK_DEV=/dev/sda
+sudo dd if=build/bootloaders/mp1-boot/fsbl.stm32 of=/dev/sda1
+sudo dd if=build/bootloaders/mp1-boot/fsbl.stm32 of=/dev/sda2
 ```
 
 ## 4) Power up the board
@@ -317,11 +305,12 @@ time to build that file.
 ## 5) Build the application
 
 ```
-cd examples/minimal_boot
-make 
-ls -l build/main.elf
-ls -l build/a7-main.uimg
+cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-ca7.cmake
+cmake --build build --target minimal_boot
+ls -l build/examples/minimal_boot/main.elf
+ls -l build/examples/minimal_boot/a7-main.uimg
 ```
+To build all examples and MP1-Boot, run `cmake --build build`.
 
 You should see the elf and the uimg files. Each of these is the compiled
 application, and either one must be loaded into DDR RAM at 0xC2000040. There
@@ -399,29 +388,15 @@ Really, it's worthless except it shows you the before/after file sizes:
 ../../scripts/copy-app-to-sdcard.sh build/a7-main.uimg /Volumes/BAREAPP/
 ```
 
-The example projects have a `make install` target, so you can just type that.
-The path to the SD card is hard-coded into the Makefile, so you can either edit
-`examples/shared/makefile-common.mk` or do this:
-
-```
-SDCARD_MOUNT_PATH=/path/to/SDCARD make install
-```
-
 ##### The MP1-Boot Way:
 
 For MP1-Boot, insert the SD Card into your computer and run this command:
 
 ```
-sudo dd if=path/to/app/a7-main.uimg of=/dev/diskX3
+sudo dd if=build/examples/<example>/a7-main.uimg of=/dev/diskX3
 ```
 
-where `/dev/diskX3` is the 3rd partition, like `/dev/disk4s3` or `/dev/sdb3`
-
-Or from the project directory, you can use the `make install-mp1-boot` target:
-
-```
-SD_DISK_DEV=/dev/diskX3 make install-mp1-boot
-```
+where `/dev/diskX3` is the 3rd partition, like `/dev/disk4s3` or `/dev/sdb3`.
 
 
 ## 7) Debug application

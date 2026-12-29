@@ -6,10 +6,9 @@ This project runs on the STM32MP157C-DK2 and demostrates double buffering and 3 
 
 To use, first make sure u-boot is installed on an SD-card, as usual (see README in the project root directory). 
 
-Clone the LVGL library to this directory. This project was built and tested on the release/v8.2 branch and is recommend for this project. 
+This project uses the `examples/mipi_dsi_lcd/lvgl` git submodule pinned to LVGL `v9.6.1`. Initialize submodules if you have not already:
 ```
-cd [path to this directory]
-git clone https://github.com/lvgl/lvgl.git --branch release/v8.2
+git submodule update --init examples/mipi_dsi_lcd/lvgl
 ```
 
 Choose the display orientation, method to transfer pixel data to framebuffer, and a demo or one of the many examples found in lvgl/examples/  
@@ -32,13 +31,14 @@ To transfer a buffer of changed pixels using CPU (write pixel by pixel) set:
 	
 Select one of the demos listed in main.c and set necessary variables or chose one of the examples from lvgl/examples/ 
 
-Then, in this directory run:
+Then, from the repository root, configure and build with CMake:
 
 ```
-make
+cmake -B build -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-ca7.cmake
+cmake --build build --target mipi_dsi_lcd
 ```
 
-In the build/ dir, you should see the a7-main.uimg file. Copy it to the 4th partition of the SD-card, as usual (again, see README in the project root dir).
+In `build/examples/mipi_dsi_lcd/`, you should see the `a7-main.uimg` file. Copy it to the 4th partition of the SD-card, as usual (again, see README in the project root dir).
 
 Reboot your board and you should see the demo or example running on your STM32MP157C-DK2 Display. 
 
