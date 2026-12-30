@@ -19,12 +19,12 @@ stm32mp1_add_a7_executable(mipi_dsi_lcd
         ${STM32MP1_SHARED_DIR}/system/system_ca7.c
         mmu_ca7.c
         syscalls.c
-        lcd.c
-        ft6x06.c
-        otm8009a.c
-        stm32mp1xx_hal_ltdc.c
-        stm32mp1xx_hal_ltdc_ex.c
-        stm32mp1xx_hal_dsi.c
+        ${STM32MP1_SHARED_DIR}/display/lcd.c
+        ${STM32MP1_SHARED_DIR}/display/ft6x06.c
+        ${STM32MP1_SHARED_DIR}/display/otm8009a.c
+        ${STM32MP1_SHARED_DIR}/stm32hal_patched/stm32mp1xx_hal_ltdc.c
+        ${STM32MP1_SHARED_DIR}/stm32hal_patched/stm32mp1xx_hal_ltdc_ex.c
+        ${STM32MP1_SHARED_DIR}/stm32hal_patched/stm32mp1xx_hal_dsi.c
         ${STM32MP1_SHARED_DIR}/stm32hal_patched/stm32mp1xx_hal.c
         ${STM32MP1_HAL_DIR}/Src/stm32mp1xx_hal_dma.c
         ${STM32MP1_HAL_DIR}/Src/stm32mp1xx_hal_dma_ex.c
@@ -46,5 +46,7 @@ stm32mp1_add_a7_executable(mipi_dsi_lcd
         ${STM32MP1_CMSIS_DIR}/Core_A/Include
         ${STM32MP1_CMSIS_DIR}/Device/ST/STM32MP1xx/Include
         ${STM32MP1_SHARED_DIR}
+        ${STM32MP1_SHARED_DIR}/display
+        ${STM32MP1_SHARED_DIR}/stm32hal_patched
         ${STM32MP1_SHARED_DIR}/drivers
 )

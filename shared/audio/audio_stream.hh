@@ -56,6 +56,11 @@ public:
 		return (uint32_t)(audio_load_smoothed * 100.f);
 	}
 
+	mdrivlib::I2CPeriph &get_i2c()
+	{
+		return i2c;
+	}
+
 	template<uint32_t buffer_half>
 	void _process()
 	{

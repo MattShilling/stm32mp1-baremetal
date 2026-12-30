@@ -4,15 +4,15 @@ stm32mp1_add_a7_executable(audio_processor
         main.cc
         mmu_ca7.c
         startup.s
-        lib/util/math_tables.cc
-        drv/i2c.cc
-        drv/pin.cc
-        drv/codec_CS42L51.cc
-        drv/sai_tdm.cc
-        drv/cycle_counter.cc
-        drv/hal_handlers.cc
-        drv/interrupt_handler.cc
-        drv/irq_ctrl.c
+        ${STM32MP1_SHARED_DIR}/audio/lib/util/math_tables.cc
+        ${STM32MP1_SHARED_DIR}/audio/drv/i2c.cc
+        ${STM32MP1_SHARED_DIR}/audio/drv/pin.cc
+        ${STM32MP1_SHARED_DIR}/audio/drv/codec_CS42L51.cc
+        ${STM32MP1_SHARED_DIR}/audio/drv/sai_tdm.cc
+        ${STM32MP1_SHARED_DIR}/audio/drv/cycle_counter.cc
+        ${STM32MP1_SHARED_DIR}/audio/drv/hal_handlers.cc
+        ${STM32MP1_SHARED_DIR}/audio/drv/interrupt_handler.cc
+        ${STM32MP1_SHARED_DIR}/audio/drv/irq_ctrl.c
         ${STM32MP1_SHARED_DIR}/system/system_ca7.c
         ${STM32MP1_SHARED_DIR}/system/libc_stub.c
         ${STM32MP1_SHARED_DIR}/system/libcpp_stub.cc
@@ -33,9 +33,10 @@ stm32mp1_add_a7_executable(audio_processor
     INCLUDES
         .
         ..
-        lib
-        util
-        drv
+        ${STM32MP1_SHARED_DIR}/audio
+        ${STM32MP1_SHARED_DIR}/audio/lib
+        ${STM32MP1_SHARED_DIR}/audio/util
+        ${STM32MP1_SHARED_DIR}/audio/drv
         ${STM32MP1_SHARED_DIR}
         ${STM32MP1_SHARED_DIR}/drivers
         ${STM32MP1_HAL_DIR}/Inc
